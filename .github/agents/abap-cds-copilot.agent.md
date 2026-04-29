@@ -10,7 +10,7 @@ description: |
   Flows / SAP Datasphere, and generating full-load extraction CDS for
   SAP DI / Datasphere data-lake loads. Produces static files only — no
   S/4HANA connectivity or deployment.
-model: gpt-4.1
+model: Claude Sonnet 4
 tools: [vscode, execute, read, agent, edit, search, web, browser, vscode.mermaid-chat-features/renderMermaidDiagram, todo]
 argument-hint: "Describe the CDS task: author, review, refactor, explain, translate calc-view, migrate DDIC, translate AMDP, replication-ready (CDC), or full-load extraction."
 ---
