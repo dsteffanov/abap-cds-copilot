@@ -1,0 +1,39 @@
+# Generated outputs (working files only — never committed)
+tmp/
+out/
+build/
+dist/
+
+# Editor / OS
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Environment / secrets — never commit these
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# ABAP / SAP exports that may contain sensitive identifiers
+*.transport
+*.cofile
+*.dofile
+*.tabl
+*.hdbsynonym
+*.hdbcalculationview
+*.hdbfunction
+*.hdbprocedure
+
+# Node / Python (in case any tooling lands here later)
+node_modules/
+__pycache__/
+*.pyc
+.venv/
