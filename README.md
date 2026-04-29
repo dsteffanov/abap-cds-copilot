@@ -1,9 +1,4 @@
-# abap-cds-copilot
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![ABAP](https://img.shields.io/badge/ABAP-7.51%2B-blue.svg)](https://help.sap.com/docs/abap-cloud)
-[![SAP](https://img.shields.io/badge/SAP-S%2F4HANA-0FAAFF.svg)](https://www.sap.com/products/erp/s4hana.html)
-[![VS Code](https://img.shields.io/badge/VS%20Code-Copilot%20Custom%20Agent-007ACC.svg)](https://code.visualstudio.com/)
+# ABAP CDS Copilot
 
 A custom **VS Code GitHub Copilot agent** that acts as a universal ABAP CDS
 companion for **SAP S/4HANA (7.51+)**. It authors, reviews, refactors,
@@ -149,4 +144,4 @@ The `tmp/` folder (gitignored) is where the agent writes generated files.
 
 ## License
 
-[MIT](LICENSE) © 2026–present Denis Stefanov
+MIT — see [LICENSE](LICENSE).
