@@ -147,31 +147,6 @@ The `tmp/` folder (gitignored) is where the agent writes generated files.
 
 ---
 
-## Contributing
-
-PRs welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the workflow.
-Bug reports and capability requests via GitHub Issues.
-
-The instruction and skill files are plain Markdown. To extend the agent:
-
-1. Add or update a file under `.github/instructions/` or
-   `.github/skills/<skill-name>/SKILL.md`.
-2. Reference it from `.github/copilot-instructions.md` and from the agent
-   definition if appropriate.
-3. Test by switching to the agent in Copilot Chat and running through the
-   relevant capability.
-
----
-
 ## License
 
-[MIT](LICENSE) © 2025–present Denis Stefanov
-
----
-
-## Acknowledgements
-
-Built on top of the official ABAP CDS DDL specification for SAP NetWeaver
-7.51+ and the SAP VDM annotation conventions documented in
-[help.sap.com](https://help.sap.com/). All trademarks belong to their
-respective owners. This project is **not affiliated with or endorsed by SAP SE**.
+[MIT](LICENSE) © 2026–present Denis Stefanov
