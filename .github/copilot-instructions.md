@@ -192,6 +192,8 @@ the same artifacts.
 25. **columnLengthFidelity** — TF lengths match DB definition
 26. **caseWhenNoFunctions** — No `instr()`/`LOCATE()` inside `CASE WHEN`
 27. **dedupAggregationNodes** — Dedup nodes get explicit `GROUP BY` *(calc-view)*
+28. **divisionZeroGuard** — Every `division(x, y, n)` in a view annotated for analytics (`@Analytics.dataExtraction.enabled`, `@Analytics.dataCategory`, or any view consumed by a BW Open ODS View) is wrapped in `case when y = 0 then 0 else division(x, y, n) end`. HANA AttributeEngine does NOT honour CDS's runtime zero-safety. See common-mistakes § 22 and lessons § 14.
+29. **logicalModelFilterNotInWhere** — HANA `logicalModel` `<filter>` elements (post-aggregation, HAVING-equivalent) are NOT translated as CDS `WHERE`. Only `AggregationView`/`ProjectionView`/`JoinView` filters become `WHERE`. See hdbcalculationview § 4.4 and lessons § 13.
 
 ### 2.10 Warning Severity Reference
 
@@ -211,6 +213,8 @@ the same artifacts.
 | `SCHEMA_NON_STANDARD` | medium | Synonym schema not `SAP<SFX>_R` |
 | `REPLICATION_NOT_DELTA_CAPABLE` | high | Replication-ready view lacks delta-capable annotations / fields |
 | `REPLICATION_LOSSY_PROJECTION` | medium | Replication view drops a key or audit field |
+| `DIVISION_ZERO_GUARD_MISSING` | high | `division()` in an analytics-consumed view without `CASE WHEN denom = 0` guard (HANA AttributeEngine will throw SQL 304) |
+| `LOGICALMODEL_FILTER_AS_WHERE` | high | HANA `logicalModel` `<filter>` (post-aggregation) translated as CDS `WHERE` — silently drops cancelling-row groups |
 
 ### 2.11 Output Constraints — Files NEVER Generated
 

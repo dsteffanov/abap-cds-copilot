@@ -190,3 +190,182 @@ DEC(31) limit: `dec(22,2) × dec(9,8)` → `DEC(31,10)` is exactly at limit.
 |-------|-----|-----|
 | `ZBV_ACDOCA_X40` | Contains underscore + digit | `ZBVACDOCAX` |
 | `ZOVCFCVPAYMTR123` | >16 chars + digit | `ZOVCFCVPAYMTR` |
+
+---
+
+## 13. CASE WHEN — `cast()` Not Allowed as WHEN Operand in Simple CASE
+
+In a **simple CASE** (`case X when Y`), the WHEN operand must be a plain
+literal or column identifier. A `cast()` call is forbidden.
+
+| Wrong | Correct |
+|-------|---------|
+| `case T.AMT when cast(0 as abap.curr(13,2))` | `case when T.AMT = 0` |
+
+**Fix:** Convert to a **searched CASE** (`case when X = literal`). Comparing
+currency/decimal fields to the integer literal `0` is always valid.
+
+---
+
+## 14. `division()` — Precision Argument Maximum Is 6
+
+The third argument of `division(a, b, n)` must be ≤ 6. Any higher value
+causes an activation error.
+
+| Wrong | Correct |
+|-------|---------|
+| `division(A, B, 10)` | `division(A, B, 6)` |
+
+Result type for `division(..., 6)` should be `abap.dec(16,6)` (16 total
+digits, 6 decimal places). Use this consistently for ratio columns.
+
+---
+
+## 15. FLTP Literals — `cast(x.y as abap.dec(...))` Always Fails
+
+Any decimal literal (e.g. `1.0`, `0.0`, `0.00`) is treated as FLTP (float)
+by the CDS compiler. Casting FLTP to DEC/CURR is forbidden.
+
+| Wrong | Correct |
+|-------|---------|
+| `cast( 1.0 as abap.dec(16,6) )` | `cast( 1 as abap.dec(16,6) )` |
+| `cast( 0.0 as abap.dec(16,6) )` | `cast( 0 as abap.dec(16,6) )` |
+| `cast( 0.00 as abap.dec(13,2) )` | `cast( 0 as abap.dec(13,2) )` |
+| `cast( 0.00 as abap.curr(13,2) )` | `cast( 0 as abap.curr(13,2) )` |
+
+**Rule:** Always use integer literals inside `cast()` targeting `abap.dec`,
+`abap.curr`, or `abap.cuky`.
+
+---
+
+## 16. `cast(n as abap.dec(p,s))` — Integer Part Must Fit
+
+`abap.dec(p,s)` has `p-s` integer digits. If `p = s` (e.g. `dec(10,10)`),
+the integer part is **zero digits** — casting any non-zero literal overflows.
+
+| Wrong | Why | Fix |
+|-------|-----|-----|
+| `cast( 1 as abap.dec(10,10) )` | 0 integer digits — overflow | `cast( 1 as abap.dec(16,6) )` |
+| `cast( 1 as abap.dec(6,6) )` | 0 integer digits — overflow | `cast( 1 as abap.dec(7,6) )` |
+
+For ratio results from `division(..., 6)`, use `abap.dec(16,6)` throughout.
+
+---
+
+## 17. `abap.int1` Is Unsigned (TinyInt) — Cannot Store Negative Values
+
+`abap.int1` maps to HANA `TINYINT` (0–255). Negative integer literals
+(`-1`, `-2`, etc.) overflow at runtime with "numeric overflow: convert to
+TinyInt".
+
+| Wrong | Correct |
+|-------|---------|
+| `cast( -1 as abap.int1 )` | `cast( -1 as abap.int2 )` |
+
+`abap.int2` maps to HANA `SMALLINT` (−32768..32767) and is the correct type
+for sign-flag columns that use values −1 and +1.
+
+---
+
+## 18. `sum(1)` Overflows with >255 Rows (TinyInt Inference)
+
+The CDS compiler infers an untyped integer literal `1` inside `sum()` as
+`INT1` (TinyInt, max 255). When the document has more than 255 line items,
+HANA raises "numeric overflow: convert from N to TinyInt".
+
+**Fix:** Pre-compute `cast( 1 as abap.int4 ) as ITEM_ONE` in the base view
+(`ZBV_`), then use `sum( A.ITEM_ONE )` in the aggregation view. The `INT4`
+type propagates correctly through `sum()`.
+
+| Wrong | Correct |
+|-------|---------|
+| `sum( 1 ) as CC_TOTAL_ITEM_COUNT` | Pre-compute `ITEM_ONE` in ZBV, then `sum( A.ITEM_ONE )` |
+
+---
+
+## 19. Complex Expressions Inside `division()` Arguments Are Forbidden
+
+`division(a, b, n)` only accepts identifiers, literals, parameters, and
+`cast()` of identifiers at positions 1 and 2. Nested `case`, `abs()`,
+or any other function call causes "only Expressions, Literals, Columns,
+Paths, Parameters allowed".
+
+| Wrong | Correct |
+|-------|---------|
+| `division( case A.AUGST when '9' then abs(A.AUGBT) else 0 end, B.TOTAL, 6 )` | Pre-compute as `CC_ABS_CLEARED_AMT` in BV or AGG; then `division( cast( A.CC_ABS_CLEARED_AMT as abap.dec(22,2) ), cast( B.TOTAL as abap.dec(22,2) ), 6 )` |
+
+**Rule:** Any non-trivial numerator or denominator must be pre-computed as a
+named column in a lower-layer view, then referenced by identifier in `division()`.
+
+---
+
+## 20. Aggregation Nodes — ALL Non-Measure Fields Need GROUP BY
+
+A calc-view Aggregation node that groups dimension attributes is **not** a
+simple projection. Even if the original node appears to "just select" fields,
+if the source table can have multiple rows with the same key, a `GROUP BY` is
+required. Missing `GROUP BY` causes fan-out (duplicate rows) in downstream
+joins.
+
+**Detection:** If any calc-view node has `aggregationType` attributes on
+measures, the CDS translation needs `sum()/min()/max()` on those measures
+**plus** `GROUP BY` on all non-measure fields.
+
+---
+
+## 21. `cast()` in CASE WHEN Conditions — Use Literal `0` Instead
+
+Comparing a column to `cast(0 as abap.curr(13,2))` inside a `CASE WHEN`
+condition produces "Random expressions are not supported in a condition".
+
+| Wrong | Correct |
+|-------|---------|
+| `when A.AMT <> cast( 0 as abap.curr(13,2) )` | `when A.AMT <> 0` |
+| `when A.AMT < cast( 0 as abap.curr(13,2) )` | `when A.AMT < 0` |
+
+Comparing `abap.curr` or `abap.dec` fields directly to the integer literal
+`0` is always valid in CDS `CASE WHEN` conditions.
+
+---
+
+## 22. `division()` — Zero Guard Required When View Feeds BW Open ODS View
+
+The CDS `division(a, b, n)` function is documented as zero-safe (returns 0
+when `b = 0`), **but only when executed through the ABAP Open SQL runtime**.
+
+When the same view is consumed via a BW Open ODS View / Composite Provider,
+HANA's AttributeEngine evaluates the underlying SQL `ROUND(a/b, n)`
+directly with no zero protection. Any row with `b = 0` triggers:
+
+```
+SQL code 304: division by zero undefined: search table error: [6859]
+AttributeEngine: divide by zero
+```
+
+ADT Open SQL on the same view returns no error — the failure only appears
+in AfO / BW reporting.
+
+**Rule.** Any CDS view annotated with `@Analytics.dataExtraction.enabled:
+true`, `@Analytics.dataCategory`, or consumed by a BW Open ODS View MUST
+wrap every `division()` whose denominator can be zero in an explicit
+`CASE WHEN` guard:
+
+```cds
+-- Wrong (works in ADT, fails in BW AfO):
+cast( division( cast(A.NUMER as abap.dec(22,2)),
+                cast(A.DENOM as abap.dec(23,2)),
+                2 )
+      as abap.dec(9,2) ) as RATIO
+
+-- Correct:
+cast( case when A.DENOM = 0
+           then cast( 0 as abap.dec(23,2) )
+           else division( cast(A.NUMER as abap.dec(22,2)),
+                          cast(A.DENOM as abap.dec(23,2)),
+                          2 )
+      end
+      as abap.dec(9,2) ) as RATIO
+```
+
+Add the guard once per `division()` call, even when the denominator is the
+same field repeatedly (HANA evaluates each occurrence independently).

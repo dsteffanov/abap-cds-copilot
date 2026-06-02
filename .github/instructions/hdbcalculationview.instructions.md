@@ -448,6 +448,37 @@ where A.<DATE_FIELD> <= :P_<PARAM>
 > placeholders. The agent must derive actual field names, operators, and
 > literal values from the `<filter>` elements in each calculation node.
 
+### 4.4 Filter Placement — Per-Row vs Post-Aggregation Semantics
+
+The `<filter>` element semantics depend on **which node type** contains it.
+Translating these as plain CDS `WHERE` clauses without respecting the
+distinction is the single biggest source of CDS↔HANA reconciliation breaks.
+
+| Node type | `<filter>` fires | CDS equivalent |
+|---|---|---|
+| `AggregationView` | **Before** GROUP BY (per-row, on raw input) | `WHERE` on the aggregating view |
+| `ProjectionView` | Per-row on the projected input | `WHERE` on the projection view |
+| `JoinView` | Per-row on the join result, before further aggregation | `WHERE` on the join view |
+| `logicalModel` `<filter>` | **After** all aggregation (HAVING-equivalent) | NEVER translate to CDS `WHERE` |
+
+**Anti-pattern (Q14 / Lesson 13).** A filter on a HANA `logicalModel` like
+`(GL_AMT_1 <> 0 OR GL_AMT_2 <> 0 OR GL_AMT_3 <> 0)` fires on the **aggregated**
+amounts in HANA. Translating it as `WHERE` in the consumption CDS view fires
+**before** the CDS aggregation, dropping rows where opposing items cancel
+to zero across the GROUP BY (e.g. +100 / −100 = 0). These rows must be kept.
+
+**Rule.** When translating a HANA `<filter>`:
+1. Identify the parent node type (`AggregationView`, `ProjectionView`,
+   `JoinView`, `logicalModel`).
+2. `AggregationView` / `ProjectionView` / `JoinView` filters → CDS `WHERE`
+   on the corresponding view.
+3. `logicalModel` filters → DO NOT translate. Document the filter in the
+   migration plan and let the BW query layer / consumer apply it. If the
+   filter MUST be in CDS, model it as `HAVING` on the aggregating view,
+   never as `WHERE` on the consumer.
+4. If unsure, prefer omitting the filter over inserting a phantom `WHERE` —
+   missing rows are diagnostic; phantom-dropped rows are silent corruption.
+
 ---
 
 ## 5. Topological Ordering
